@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ecuaciones: Entrenamiento 6 Días</title>
+    <style>
+        :root { --primary: #4a90e2; --success: #48bb78; --error: #f56565; --bg: #f4f7f9; --dark: #2d3748; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); display: flex; justify-content: center; padding: 20px; color: var(--dark); }
+        .container { background: white; padding: 30px; border-radius: 15px; box-shadow: 0 8px 30px rgba(0,0,0,0.1); width: 100%; max-width: 800px; }
+        .hidden { display: none; }
+        input { width: 100%; padding: 12px; margin: 10px 0; border: 2px solid #e2e8f0; border-radius: 8px; box-sizing: border-box; }
+        .btn { background: var(--primary); color: white; border: none; padding: 14px; border-radius: 8px; cursor: pointer; width: 100%; font-weight: bold; font-size: 1em; transition: 0.3s; margin-top: 10px; }
+        .btn:hover { background: #357abd; }
+        .btn-pista { background: #ed8936; margin-top: 5px; font-size: 0.9em; }
+        .btn-pista:disabled { background: #cbd5e0; cursor: not-allowed; }
+        
+        /* BARRA DE PROGRESO SEGÚN IMAGEN */
+        .master-progress { margin: 25px 0; background: #fff; padding: 15px; border-radius: 10px; border: 1px solid #e2e8f0; }
+        .day-row { display: flex; align-items: center; margin-bottom: 8px; }
+        .day-label { width: 60px; font-weight: bold; font-size: 0.85em; color: #718096; }
+        .squares { display: flex; gap: 4px; flex-wrap: wrap; }
+        .sq { width: 22px; height: 22px; border: 1px solid #cbd5e0; border-radius: 4px; background: #edf2f7; }
+        .sq.green { background: var(--success); border-color: #38a169; }
+        .sq.red { background: var(--error); border-color: #e53e3e; }
+
+        .problem-card { border: 2px solid #edf2f7; padding: 25px; border-radius: 12px; margin: 20px 0; background: #fcfcfc; }
+        .solution-inputs { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+        .input-sol { width: 80px !important; text-align: center; border-color: var(--primary) !important; font-size: 1.1em; }
+        .pista-box { background: #fffaf0; border-left: 4px solid #ed8936; padding: 15px; margin-top: 15px; border-radius: 5px; animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="scr-login">
+        <h2 style="text-align:center">Resolución de Problemas</h2>
+        <p style="text-align:center; color:#718096">Inicia sesión para guardar tus puntos</p>
+        <input type="text" id="name" placeholder="Tu nombre">
+        <input type="email" id="email" placeholder="Tu correo electrónico">
+        <input type="password" id="pass" placeholder="Crea una contraseña">
+        <button class="btn" onclick="app.login()">COMENZAR</button>
+    </div>
+
+    <div id="scr-inst" class="hidden">
+        <h3>¡Hola <span id="user-name"></span>!</h3>
+        <p>Tu reto matemático de 6 días comienza ahora. Reglas:</p>
+        <ul style="line-height: 1.8;">
+            <li><b>A la primera:</b> 10 puntos</li>
+            <li><b>A la segunda:</b> 9 puntos (sin pistas)</li>
+            <li><b>A la tercera:</b> 7 puntos (sin pistas)</li>
+            <li><b>Uso de pistas:</b> Cada pista resta 1 punto.</li>
+            <li><b>Decimales:</b> Usa siempre la coma (<b>,</b>).</li>
+        </ul>
+        <button class="btn" onclick="app.showDays()">ENTRAR AL PANEL</button>
+    </div>
+
+    <div id="scr-days" class="hidden">
+        <h3>Tu Progreso Acumulado</h3>
+        <div class="master-progress" id="progress-grid"></div>
+        <div id="days-menu"></div>
+    </div>
+
+    <div id="scr-game" class="hidden">
+        <div style="display:flex; justify-content:space-between; font-weight:bold; color:var(--primary)">
+            <span id="prob-id">Día 1 - Problema 1</span>
+            <span id="prob-attempts">Intentos: 3</span>
+        </div>
+        <div class="problem-card">
+            <p id="prob-text" style="font-size:1.15em"></p>
+            <div class="solution-inputs" id="sol-area"></div>
+            <p style="font-size:0.8em; color:#a0aec0; margin-top:15px">Recuerda: Si el resultado es decimal, usa la coma (,)</p>
+            <div id="hints-display"></div>
+        </div>
+        <button class="btn btn-pista" id="p1-btn" onclick="app.useHint(1)">Pista 1: Planteamiento (-1 pto)</button>
+        <button class="btn btn-pista hidden" id="p2-btn" onclick="app.useHint(2)">Pista 2: Ecuación (-1 pto)</button>
+        <button class="btn" style="background:var(--success); margin-top:20px" onclick="app.checkSol()">COMPROBAR RESPUESTA</button>
+    </div>
+</div>
+
+<script>
+const app = {
+    user: null,
+    curDay: 0,
+    curIdx: 0,
+    attempts: 0,
+    hints: 0,
+    db: {
+        1: [
+            {t: "Tres números consecutivos suman 51. ¿Cuáles son?", s: ["16","17","18"], u: ["","",""], p1: "Si el primero es x, los otros son x+1 y x+2.", p2: "x + x+1 + x+2 = 51"},
+            {t: "La edad de Sergio es el doble que la de Raquel. Hace 10 años era el triple. ¿Edad de Raquel?", s: ["20"], u: ["años"], p1: "Tabla: Hoy (x, 2x) | Pasado (x-10, 2x-10).", p2: "2x - 10 = 3(x - 10)"},
+            {t: "Mezclamos 10L de aceite a 6€/L con aceite de 7.2€/L para obtener mezcla a 7€/L. ¿L del 2º?", s: ["50"], u: ["litros"], p1: "Tabla: Mezcla total es (10+x).", p2: "10*6 + x*7.2 = (10+x)*7"},
+            {t: "Un coche a 80km/h y 2h después sale una moto a 120km/h tras él. ¿En cuánto tiempo le alcanza?", s: ["4"], u: ["horas"], p1: "En alcance: v1*t = v2*(t-2).", p2: "80t = 120(t-2)"},
+            {t: "Halla dos números cuya suma sea 25 y uno es el cuádruple del otro.", s: ["5","20"], u: ["",""], p1: "Números: x y 4x.", p2: "x + 4x = 25"},
+            {t: "Un padre de 35 años tiene un hijo de 5. ¿En cuántos años el padre triplicará al hijo?", s: ["10"], u: ["años"], p1: "Dentro de x años: (35+x) y (5+x).", p2: "35+x = 3(5+x)"},
+            {t: "Vertemos 3L de agua a 15ºC en 6L a 60ºC. ¿Temperatura final?", s: ["45"], u: ["ºC"], p1: "Masa1*T1 + Masa2*T2 = (M1+M2)*Tfinal.", p2: "3*15 + 6*60 = 9x"},
+            {t: "Dos ciudades distan 315km. Un coche sale a 105km/h y un camión al encuentro. Se cruzan en 1.75h. ¿Velocidad camión?", s: ["75"], u: ["km/h"], p1: "v_total = v1 + v2. Espacio = v_total * t.", p2: "315 = (105 + x) * 1.75"},
+            {t: "Suma de 3 impares consecutivos es 69. ¿Números?", s: ["21","23","25"], u: ["","",""], p1: "Usa 2x+1, 2x+3 y 2x+5.", p2: "(2x+1)+(2x+3)+(2x+5)=69"},
+            {t: "Juan tiene 4 años más que su hermano y hace 6 años tenía el doble. ¿Edad actual de Juan?", s: ["14"], u: ["años"], p1: "Hermano: x. Juan: x+4.", p2: "(x+4)-6 = 2(x-6)"},
+            {t: "Mezcla de 30kg de pintura con 50kg de otra (mitad de precio) sale a 3.3€/kg. ¿Precio cara?", s: ["4.8"], u: ["€/kg"], p1: "Precio A: x. Precio B: x/2.", p2: "30x + 50(x/2) = 80*3.3"},
+            {t: "Un ciclista a 20km/h. 3h después sale moto a 50km/h. ¿A qué distancia le alcanza?", s: ["100"], u: ["km"], p1: "Calcula el tiempo de alcance y luego d=v*t.", p2: "20t = 50(t-3)"}
+        ],
+        // Repite estructura para días 2-6... (Aquí se inyectarían el resto de problemas)
+    },
+
+    login: function() {
+        const email = document.getElementById('email').value;
+        if(!email) return alert("Escribe tu correo");
+        this.user = JSON.parse(localStorage.getItem('math_user_'+email)) || {
+            nombre: document.getElementById('name').value,
+            prog: { 1:[], 2:[], 3:[], 4:[], 5:[], 6:[] }
+        };
+        document.getElementById('scr-login').classList.add('hidden');
+        document.getElementById('scr-inst').classList.remove('hidden');
+        document.getElementById('user-name').innerText = this.user.nombre;
+    },
+
+    showDays: function() {
+        document.getElementById('scr-inst').classList.add('hidden');
+        document.getElementById('scr-game').classList.add('hidden');
+        document.getElementById('scr-days').classList.remove('hidden');
+        
+        const grid = document.getElementById('progress-grid');
+        grid.innerHTML = '';
+        for(let d=1; d<=6; d++) {
+            let row = `<div class="day-row"><div class="day-label">Día ${d}</div><div class="squares">`;
+            for(let p=0; p<12; p++) {
+                let res = this.user.prog[d][p];
+                let color = res ? (res.win ? 'green' : 'red') : '';
+                row += `<div class="sq ${color}"></div>`;
+            }
+            row += `</div></div>`;
+            grid.innerHTML += row;
+        }
+
+        const menu = document.getElementById('days-menu');
+        menu.innerHTML = '';
+        for(let d=1; d<=6; d++) {
+            let btn = document.createElement('button');
+            btn.className = 'btn';
+            btn.innerText = `EMPEZAR DÍA ${d}`;
+            btn.onclick = () => this.startDay(d);
+            menu.appendChild(btn);
+        }
+    },
+
+    startDay: function(d) {
+        this.curDay = d;
+        this.curIdx = 0;
+        document.getElementById('scr-days').classList.add('hidden');
+        document.getElementById('scr-game').classList.remove('hidden');
+        this.loadProb();
+    },
+
+    loadProb: function() {
+        const p = this.db[1][this.curIdx]; // Simplificado al día 1 para el ejemplo completo
+        this.attempts = 0; this.hints = 0;
+        document.getElementById('prob-id').innerText = `Día ${this.curDay} - Problema ${this.curIdx + 1}`;
+        document.getElementById('prob-text').innerText = p.t;
+        document.getElementById('prob-attempts').innerText = `Intentos: 3`;
+        document.getElementById('hints-display').innerHTML = '';
+        document.getElementById('p2-btn').classList.add('hidden');
+        document.getElementById('p1-btn').disabled = false;
+        
+        const area = document.getElementById('sol-area');
+        area.innerHTML = '';
+        p.s.forEach((_, i) => {
+            area.innerHTML += `<input type="text" class="input-sol" id="ans-${i}"> <b>${p.u[i]}</b>`;
+        });
+    },
+
+    useHint: function(n) {
+        const p = this.db[1][this.curIdx];
+        this.hints++;
+        if(n === 1) {
+            document.getElementById('hints-display').innerHTML += `<div class="pista-box"><b>Pista 1:</b> ${p.p1}</div>`;
+            document.getElementById('p1-btn').disabled = true;
+            document.getElementById('p2-btn').classList.remove('hidden');
+        } else {
+            document.getElementById('hints-display').innerHTML += `<div class="pista-box"><b>Ecuación:</b> ${p.p2}</div>`;
+            document.getElementById('p2-btn').disabled = true;
+        }
+    },
+
+    checkSol: function() {
+        const p = this.db[1][this.curIdx];
+        let win = true;
+        p.s.forEach((val, i) => {
+            if(document.getElementById(`ans-${i}`).value.trim().replace(',','.') != val) win = false;
+        });
+
+        if(win) {
+            let pts = [10, 9, 7][this.attempts] - this.hints;
+            alert(`¡Correcto! Ganaste ${Math.max(0, pts)} puntos.`);
+            this.next(true, pts);
+        } else {
+            this.attempts++;
+            if(this.attempts < 3) {
+                alert(`Incorrecto. Te quedan ${3-this.attempts} intentos.`);
+                document.getElementById('prob-attempts').innerText = `Intentos: ${3-this.attempts}`;
+            } else {
+                alert(`Agotado. La solución era: ${p.s.join(', ')}`);
+                this.next(false, 0);
+            }
+        }
+    },
+
+    next: function(win, pts) {
+        this.user.prog[this.curDay][this.curIdx] = { win, pts };
+        localStorage.setItem('math_user_'+document.getElementById('email').value, JSON.stringify(this.user));
+        this.curIdx++;
+        if(this.curIdx < 12) this.loadProb();
+        else { alert("¡Día terminado!"); this.showDays(); }
+    }
+};
+</script>
+
+</body>
+</html>
